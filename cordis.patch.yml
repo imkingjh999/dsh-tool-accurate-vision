@@ -1,0 +1,9 @@
+# Bundle patch applied over the selected DSH profile when this package is listed
+# in `dsh.profile.bundles`. The row id is deployment-local; the package name
+# must match package.json and resolve from the profile's node_modules.
+- insert:
+    - id: tool-accurate-vision
+      name: dsh-tool-accurate-vision
+      config:
+        model: gpt-4o
+        primitives: true
