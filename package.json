@@ -57,5 +57,12 @@
     "tsdown": "^0.22.2",
     "typescript": "^6.0.3",
     "vitest": "^3.2.7"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+ssh://git@github.com/imkingjh999/dsh-tool-accurate-vision.git"
+  },
+  "bugs": {
+    "url": "https://github.com/imkingjh999/dsh-tool-accurate-vision/issues"
   }
 }
