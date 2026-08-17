@@ -57,27 +57,27 @@ network, which node sits physically closest to 居里夫人 (Marie Curie), ignor
 the connecting lines?* — and the gap between plain vision and this tool becomes
 measurable. The test image is the aged network diagram below:
 
-![The test image: a hand-drawn physicists network](docs/image.png)
+![The test image: a hand-drawn physicists network](https://raw.githubusercontent.com/imkingjh999/dsh-tool-accurate-vision/main/docs/image.png)
 
 1. **Asking a multimodal model directly** yields a visual impression, not a
    measurement: "郎之万, at the lower left, looks closest" — nothing to verify,
    and as it turns out, wrong.
 
-   ![A plain VLM answers by intuition](docs/image-gpt.png)
+   ![A plain VLM answers by intuition](https://raw.githubusercontent.com/imkingjh999/dsh-tool-accurate-vision/main/docs/image-gpt.png)
 
 2. **Vision text without structured primitives** can be worse than no numbers
    at all: the model invents plausible-looking coordinates in prose, then
    contradicts itself — a claimed ~15-unit gap while its own two boxes imply
    59 — and returns the same wrong answer.
 
-   ![Unstructured output hallucinates coordinates](docs/image-without-primitive.png)
+   ![Unstructured output hallucinates coordinates](https://raw.githubusercontent.com/imkingjh999/dsh-tool-accurate-vision/main/docs/image-without-primitive.png)
 
 3. **With this tool's normalised primitives**, every node carries a checkable
    0–1000 bounding box, so the agent computes real edge-to-edge distances in
    code: 皮卡尔德 25.96 vs 郎之万 58.00. The correct answer — 皮卡尔德
    (Piccard) — arrives with the numbers that prove it.
 
-   ![Structured primitives enable exact distances](docs/image-with-primitive.png)
+   ![Structured primitives enable exact distances](https://raw.githubusercontent.com/imkingjh999/dsh-tool-accurate-vision/main/docs/image-with-primitive.png)
 
 That is the core advantage: bounding-box primitives turn visual impressions
 into geometry. Positions, distances, and layout become facts a text-only agent
