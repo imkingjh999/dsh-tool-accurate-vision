@@ -1,23 +1,18 @@
 /**
- * Unit coverage for the pure vision bridge: box validation, response parsing
- * (alternative field names, fenced JSON, inverted corners), formatting, MIME
- * detection, data-URL building, and the prompt shape. Ported from the
- * `pi-accurate-vision` node:test suite and adapted to vitest.
+ * Unit coverage for the pure parsing core: box validation, response parsing
+ * (alternative field names, fenced JSON, inverted corners, think blocks),
+ * markdown fence stripping, and content normalisation.
  * @module @deepseek-ai/dsh-tool-accurate-vision
  */
 
 import { describe, it, expect } from 'vitest'
 import {
   createBBox,
+  bboxEdgeDistance,
   parseAnalysisResponse,
-  formatVisionContext,
   stripMarkdownFences,
-  mimeTypeForPath,
-  buildDataUrl,
-  primitivesAnalysisPrompt,
   normalizeContent,
-  type VisionAnalysis,
-} from '../src/bridge.ts'
+} from '../src/parse.ts'
 
 describe('createBBox', () => {
   it('accepts valid coordinates', () => {
@@ -27,6 +22,53 @@ describe('createBBox', () => {
   it('rejects out-of-range coordinates', () => {
     expect(() => createBBox(1001, 0, 1000, 1000)).toThrow()
     expect(() => createBBox(-1, 0, 100, 100)).toThrow()
+  })
+})
+
+describe('bboxEdgeDistance', () => {
+  // Regression fixture from the physicists-diagram case study: 居里夫人 with
+  // 皮卡尔德 up-right of it. The facing edges are 皮卡尔德's LEFT (810) vs
+  // 居里夫人's RIGHT (720) → dx 90, and 居里夫人's TOP (420) vs 皮卡尔德's
+  // BOTTOM (400) → dy 20; hypot(90, 20) ≈ 92.20.
+  const curie = { x1: 565, y1: 420, x2: 720, y2: 480 }
+  const piccard = { x1: 810, y1: 345, x2: 945, y2: 400 }
+
+  it('pairs facing edges on both axes (case-study fixture)', () => {
+    expect(bboxEdgeDistance(curie, piccard)).toBeCloseTo(92.20, 2)
+  })
+
+  it('is symmetric regardless of argument order', () => {
+    expect(bboxEdgeDistance(piccard, curie)).toBeCloseTo(92.20, 2)
+  })
+
+  it('never pairs two left edges or two bottoms', () => {
+    // Wrong pairings would give hypot(810-565, 480-400) ≈ 253 or similar;
+    // the facing-edge result is exact.
+    expect(bboxEdgeDistance(curie, piccard)).not.toBeCloseTo(253.5, 0)
+  })
+
+  it('returns the pure vertical gap when x intervals overlap', () => {
+    // 郎之万 sits directly below 居里夫人: x ranges overlap, dy = 500-480.
+    const langevin = { x1: 475, y1: 500, x2: 615, y2: 555 }
+    expect(bboxEdgeDistance(curie, langevin)).toBe(20)
+  })
+
+  it('returns the pure horizontal gap when y intervals overlap', () => {
+    const left = { x1: 100, y1: 100, x2: 200, y2: 200 }
+    const right = { x1: 350, y1: 120, x2: 450, y2: 220 }
+    expect(bboxEdgeDistance(left, right)).toBe(150)
+  })
+
+  it('combines axis gaps diagonally', () => {
+    const a = { x1: 0, y1: 0, x2: 100, y2: 100 }
+    const b = { x1: 130, y1: 140, x2: 200, y2: 200 }
+    expect(bboxEdgeDistance(a, b)).toBe(50) // hypot(30, 40)
+  })
+
+  it('returns 0 for overlapping boxes', () => {
+    const a = { x1: 0, y1: 0, x2: 200, y2: 200 }
+    const b = { x1: 100, y1: 100, x2: 300, y2: 300 }
+    expect(bboxEdgeDistance(a, b)).toBe(0)
   })
 })
 
@@ -110,67 +152,10 @@ describe('parseAnalysisResponse', () => {
   })
 })
 
-describe('formatVisionContext', () => {
-  it('formats with primitives', () => {
-    const a: VisionAnalysis = {
-      note: { imageOverview: 'Test.', objectsAndLayout: 'One box.', visibleText: '' },
-      primitives: [{ id: 'v1', type: 'box', label: 'Obj', box: createBBox(10, 20, 300, 400), confidence: 0.9 }],
-    }
-    const ctx = formatVisionContext(a)
-    expect(ctx).toContain('<visual_primitives coord="norm-1000"')
-    expect(ctx).toContain('v1 | type: box | box: [10,20,300,400]')
-    expect(ctx).not.toContain('<evidence>')
-    expect(ctx).not.toContain('<visible_text>')
-  })
-
-  it('shows unavailable when no primitives', () => {
-    const a: VisionAnalysis = {
-      note: { imageOverview: '', visibleText: '', objectsAndLayout: '' },
-      primitives: [],
-    }
-    expect(formatVisionContext(a)).toContain('unavailable')
-  })
-})
-
 describe('stripMarkdownFences', () => {
   it('strips json fences', () => {
     expect(stripMarkdownFences('{"a":1}')).toBe('{"a":1}')
     expect(stripMarkdownFences('```json\n{"a":1}\n```')).toBe('{"a":1}')
-  })
-})
-
-describe('mimeTypeForPath', () => {
-  it('detects supported types', () => {
-    expect(mimeTypeForPath('x.png')).toBe('image/png')
-    expect(mimeTypeForPath('x.jpg')).toBe('image/jpeg')
-    expect(mimeTypeForPath('x.JPEG')).toBe('image/jpeg')
-    expect(mimeTypeForPath('x.gif')).toBe('image/gif')
-    expect(mimeTypeForPath('x.webp')).toBe('image/webp')
-  })
-
-  it('returns undefined for unknown', () => {
-    expect(mimeTypeForPath('x.pdf')).toBeUndefined()
-  })
-})
-
-describe('buildDataUrl', () => {
-  it('builds a data URI', () => {
-    expect(buildDataUrl('image/png', new Uint8Array([0x89, 0x50]))).toMatch(/^data:image\/png;base64,/)
-  })
-})
-
-describe('primitivesAnalysisPrompt', () => {
-  it('contains key instructions', () => {
-    const p = primitivesAnalysisPrompt()
-    expect(p).toContain('visual_primitives')
-    expect(p).toContain('bbox_2d')
-    expect(p).toContain('0-1000')
-  })
-
-  it('produces a parseable JSON shape', () => {
-    const p = primitivesAnalysisPrompt()
-    const block = p.slice(p.indexOf('{'), p.lastIndexOf('}') + 1)
-    expect(() => JSON.parse(block)).not.toThrow()
   })
 })
 

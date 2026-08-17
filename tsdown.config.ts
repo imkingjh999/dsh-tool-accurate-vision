@@ -8,7 +8,9 @@ import { defineConfig } from 'tsdown'
  * pnpm runs after a git install.
  */
 export default defineConfig({
-  entry: ['src/index.ts'],
+  // Three entries: the Cordis host plugin (index, needs the DSH peers) plus
+  // the pure, dependency-free modules (parse, render) importable standalone.
+  entry: ['src/index.ts', 'src/parse.ts', 'src/render.ts'],
   outDir: 'lib',
   format: ['esm'],
   platform: 'node',
